@@ -1,0 +1,164 @@
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: fairness-postgres
+    environment:
+      POSTGRES_USER: fairness_user
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-fairness_pass}
+      POSTGRES_DB: fairness_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fairness_user -d fairness_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.6.0
+    container_name: fairness-zookeeper
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+    ports:
+      - "2181:2181"
+
+  kafka:
+    image: confluentinc/cp-kafka:7.6.0
+    container_name: fairness-kafka
+    depends_on:
+      - zookeeper
+    ports:
+      - "9092:9092"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:29092,PLAINTEXT_HOST://localhost:9092
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+    healthcheck:
+      test: ["CMD", "kafka-broker-api-versions", "--bootstrap-server", "localhost:9092"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+    container_name: fairness-backend
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/fairness_db
+      DB_PASSWORD: ${DB_PASSWORD:-fairness_pass}
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin123}
+      JWT_SECRET: ${JWT_SECRET:-your-secret-key-change-in-production}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-}
+      OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://api.openai.com/v1}
+      XAI_API_KEY: ${XAI_API_KEY:-}
+      XAI_MODEL: ${XAI_MODEL:-}
+      XAI_BASE_URL: ${XAI_BASE_URL:-https://api.x.ai/v1}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-}
+      GEMINI_BASE_URL: ${GEMINI_BASE_URL:-https://generativelanguage.googleapis.com/v1beta}
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./sample-data:/data:ro
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/api/actuator/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+
+  bias-agent:
+    build:
+      context: ./agents
+    container_name: fairness-bias-agent
+    depends_on:
+      kafka:
+        condition: service_healthy
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      ENABLE_KAFKA_CONSUMER: "true"
+    command: ["uvicorn", "agent_1_bias_detection.main:app", "--host", "0.0.0.0", "--port", "8002"]
+    ports:
+      - "8002:8002"
+    volumes:
+      - ./sample-data:/data:ro
+
+  root-cause-agent:
+    build:
+      context: ./agents
+    container_name: fairness-root-cause-agent
+    environment:
+      ENABLE_KAFKA_CONSUMER: "false"
+    command: ["uvicorn", "agent_2_root_cause.main:app", "--host", "0.0.0.0", "--port", "8003"]
+    ports:
+      - "8003:8003"
+
+  mitigation-agent:
+    build:
+      context: ./agents
+    container_name: fairness-mitigation-agent
+    environment:
+      ENABLE_KAFKA_CONSUMER: "false"
+    command: ["uvicorn", "agent_3_mitigation.main:app", "--host", "0.0.0.0", "--port", "8004"]
+    ports:
+      - "8004:8004"
+
+  validation-agent:
+    build:
+      context: ./agents
+    container_name: fairness-validation-agent
+    environment:
+      ENABLE_KAFKA_CONSUMER: "false"
+    command: ["uvicorn", "agent_4_validation.main:app", "--host", "0.0.0.0", "--port", "8005"]
+    ports:
+      - "8005:8005"
+
+  monitoring-agent:
+    build:
+      context: ./agents
+    container_name: fairness-monitoring-agent
+    environment:
+      ENABLE_KAFKA_CONSUMER: "false"
+    command: ["uvicorn", "agent_5_monitoring.main:app", "--host", "0.0.0.0", "--port", "8006"]
+    ports:
+      - "8006:8006"
+
+  frontend:
+    build:
+      context: ./frontend
+    container_name: fairness-frontend
+    depends_on:
+      backend:
+        condition: service_started
+      bias-agent:
+        condition: service_started
+      root-cause-agent:
+        condition: service_started
+      mitigation-agent:
+        condition: service_started
+      validation-agent:
+        condition: service_started
+      monitoring-agent:
+        condition: service_started
+    ports:
+      - "3000:80"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost/ >/dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  postgres_data:

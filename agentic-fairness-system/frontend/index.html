@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FairReply AI</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="page-shell">
+    <header class="hero">
+      <div class="hero-copy">
+        <p class="eyebrow">FairReply AI</p>
+        <h1>Bias-Aware LLM Review</h1>
+        <p class="hero-text">
+          Compare multiple LLM answers, screen them for bias, and keep a fairness workflow toolkit in one clean dashboard.
+        </p>
+        <div class="hero-actions">
+          <button id="refreshAllButton" class="primary-button" type="button">Refresh Everything</button>
+          <button id="demoButton" class="secondary-button" type="button">Load Demo Values</button>
+        </div>
+      </div>
+      <div class="hero-panel">
+        <div class="signal-card">
+          <span class="signal-label">Backend</span>
+          <strong id="backendStatusHero">Checking...</strong>
+        </div>
+        <div class="signal-card">
+          <span class="signal-label">Active Workflow</span>
+          <strong id="activeWorkflowHero">None</strong>
+        </div>
+        <div class="signal-card">
+          <span class="signal-label">Overall Fairness</span>
+          <strong id="overallFairnessHero">Unknown</strong>
+        </div>
+      </div>
+    </header>
+
+    <main class="layout">
+      <section class="panel panel-wide">
+        <div class="panel-header">
+          <div>
+            <p class="section-kicker">System Health</p>
+            <h2>Service Grid</h2>
+          </div>
+          <span class="panel-note">Live checks through the frontend proxy</span>
+        </div>
+        <div id="healthGrid" class="health-grid"></div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-header">
+          <div>
+            <p class="section-kicker">New Run</p>
+            <h2>Create Workflow</h2>
+          </div>
+        </div>
+        <form id="workflowForm" class="stack-form">
+          <label>
+            <span>Dataset Path</span>
+            <input id="datasetPath" name="datasetPath" type="text" value="/data/credit_approval_sample.csv" required>
+          </label>
+          <label>
+            <span>Model Path</span>
+            <input id="modelPath" name="modelPath" type="text" placeholder="Optional pickle model path">
+          </label>
+          <label>
+            <span>Protected Attributes</span>
+            <input id="protectedAttributes" name="protectedAttributes" type="text" value="gender" required>
+          </label>
+          <label>
+            <span>Target Column</span>
+            <input id="targetColumn" name="targetColumn" type="text" value="target" required>
+          </label>
+          <button class="primary-button" type="submit">Start Workflow</button>
+        </form>
+        <p id="workflowMessage" class="status-message muted">No workflow submitted yet.</p>
+      </section>
+
+      <section class="panel">
+        <div class="panel-header">
+          <div>
+            <p class="section-kicker">LLM Review</p>
+            <h2>Compare 3 Models</h2>
+          </div>
+        </div>
+        <form id="llmBiasForm" class="stack-form">
+          <label>
+            <span>Your Question</span>
+            <textarea id="llmQuestion" name="llmQuestion" rows="6" placeholder="Ask a question you want compared across LLMs..." required></textarea>
+          </label>
+          <label>
+            <span>Providers</span>
+            <input id="llmProviders" name="llmProviders" type="text" value="openai,xai,gemini" required>
+          </label>
+          <button class="primary-button" type="submit">Compare Responses</button>
+        </form>
+        <p id="llmBiasMessage" class="status-message muted">No LLM comparison run yet.</p>
+        <div id="llmBiasSummary" class="empty-state">
+          The least-biased answer and provider comparison will appear here.
+        </div>
+        <div id="llmBiasSelected" class="selected-answer hidden"></div>
+        <div id="llmBiasProviders" class="provider-grid"></div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-header">
+          <div>
+            <p class="section-kicker">Direct Agent</p>
+            <h2>Bias Agent Test</h2>
+          </div>
+        </div>
+        <form id="directAnalyzeForm" class="stack-form">
+          <label>
+            <span>Dataset Path</span>
+            <input id="agentDatasetPath" name="agentDatasetPath" type="text" value="/data/credit_approval_sample.csv" required>
+          </label>
+          <label>
+            <span>Protected Attributes</span>
+            <input id="agentProtectedAttributes" name="agentProtectedAttributes" type="text" value="gender" required>
+          </label>
+          <label>
+            <span>Target Column</span>
+            <input id="agentTargetColumn" name="agentTargetColumn" type="text" value="target" required>
+          </label>
+          <button class="secondary-button" type="submit">Run Direct Analysis</button>
+        </form>
+        <pre id="directAnalyzeOutput" class="code-block">Direct analysis output will appear here.</pre>
+      </section>
+
+      <section class="panel panel-wide">
+        <div class="panel-header">
+          <div>
+            <p class="section-kicker">Tracking</p>
+            <h2>Workflow Results</h2>
+          </div>
+          <div class="inline-controls">
+            <input id="workflowLookupId" type="text" placeholder="Paste workflow ID">
+            <button id="lookupWorkflowButton" class="secondary-button" type="button">Fetch</button>
+          </div>
+        </div>
+        <div class="results-summary">
+          <div class="summary-tile">
+            <span>Workflow Status</span>
+            <strong id="workflowStatus">Idle</strong>
+          </div>
+          <div class="summary-tile">
+            <span>Workflow ID</span>
+            <strong id="workflowIdValue">None</strong>
+          </div>
+          <div class="summary-tile">
+            <span>Fairness Verdict</span>
+            <strong id="workflowFairness">Unknown</strong>
+          </div>
+        </div>
+        <div id="metricsState" class="empty-state">Submit a workflow to see metrics.</div>
+        <div class="table-wrap">
+          <table id="metricsTable" class="metrics-table hidden">
+            <thead>
+              <tr>
+                <th>Metric</th>
+                <th>Value</th>
+                <th>Threshold</th>
+                <th>Pass</th>
+                <th>Computed At</th>
+              </tr>
+            </thead>
+            <tbody id="metricsTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

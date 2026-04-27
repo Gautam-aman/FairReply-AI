@@ -1,0 +1,5 @@
+#NOTE: This is a Maven Resolver internal implementation file, its format can be changed without prior notice.
+#Mon Apr 27 16:48:16 IST 2026
+kafka-server-common-3.6.0-test.jar>central=
+kafka-server-common-3.6.0.jar>central=
+kafka-server-common-3.6.0.pom>central=

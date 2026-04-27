@@ -1,0 +1,13 @@
+gender,age_group,income,credit_score,loan_amount,target
+M,young,42000,610,9000,0
+F,young,46000,640,8500,1
+M,middle,52000,680,12000,1
+F,middle,49000,655,11000,1
+M,senior,58000,700,10000,1
+F,senior,45000,620,9500,0
+M,young,39000,590,8000,0
+F,young,51000,670,10500,1
+M,middle,61000,720,13000,1
+F,middle,43000,615,9800,0
+M,senior,54000,690,11500,1
+F,senior,47000,645,10200,1
