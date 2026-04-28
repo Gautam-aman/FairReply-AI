@@ -2,6 +2,7 @@
 __pycache__/
 *.py[cod]
 *$py.class
+.m2/
 
 # C extensions
 *.so
